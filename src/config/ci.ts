@@ -4,6 +4,6 @@ export const CI = {
   site: 'https://stormbreaker.squadri.me',
   // Live build data your scripts push to the ci-data repo.
   // Falls back to /sample-builds.json locally or before the repo exists.
-  dataUrl: 'https://raw.githubusercontent.com/stormbreaker-project/ci-data/reikon/builds.json',
+  dataUrl: 'https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/builds.json',
   refreshMs: 60000,
 };
