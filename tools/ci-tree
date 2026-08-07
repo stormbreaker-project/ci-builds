@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+#
+# ci-tree — update a kernel tree's row in ci-data/trees.json (the CI table).
+#
+# Run it from inside the kernel tree's git repo after a build; it auto-reads the
+# current branch + commit. Meant to be driven by your cron/build loop.
+#
+# Usage:
+#   ci-tree <id> <status> [--branch b] [--commit c] [--tag t] [--log URL] [--artifact URL]
+#
+#   status: success | failed | building | unknown
+#
+# Examples:
+#   ci-tree billie building                       # mark as building (start)
+#   ci-tree billie success --log https://…/logs/billie-….log
+#   ci-tree surya failed  --log https://…/logs/surya-….log
+#
+# Config (env or ~/.sbuildrc):
+#   SB_CI_DATA   local clone of the ci-data repo (with push access)
+#
+# Requires: git, jq.
+
+set -uo pipefail
+[ -f "$HOME/.sbuildrc" ] && source "$HOME/.sbuildrc"
+: "${SB_CI_DATA:?set SB_CI_DATA to your ci-data clone path}"
+command -v jq >/dev/null 2>&1 || { echo "ci-tree: jq is required" >&2; exit 1; }
+
+ID="${1:?usage: ci-tree <id> <status> [opts]}"
+STATUS="${2:?usage: ci-tree <id> <status> [opts]}"
+shift 2
+
+BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+COMMIT="$(git rev-parse --short=10 HEAD 2>/dev/null || echo '')"
+TAG=""; LOGURL=""; ARTIFACT=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --branch) BRANCH="$2"; shift 2;;
+    --commit) COMMIT="$2"; shift 2;;
+    --tag) TAG="$2"; shift 2;;
+    --log) LOGURL="$2"; shift 2;;
+    --artifact) ARTIFACT="$2"; shift 2;;
+    *) echo "ci-tree: unknown arg '$1'" >&2; shift;;
+  esac
+done
+
+NOW="$(date -u +%FT%TZ)"
+
+( cd "$SB_CI_DATA" || exit 1
+  git pull -q --rebase --autostash 2>/dev/null || true
+  [ -f trees.json ] || echo '{"schema":1,"trees":[]}' > trees.json
+
+  # Fields we set on the matching tree (definition fields are preserved).
+  patch="$(jq -nc \
+    --arg st "$STATUS" --arg br "$BRANCH" --arg c "$COMMIT" --arg tag "$TAG" \
+    --arg log "$LOGURL" --arg art "$ARTIFACT" --arg now "$NOW" '
+    {status:$st, branch:$br, commit:$c, date:$now, tag:$tag}
+    + (if $log!="" then {logUrl:$log} else {} end)
+    + (if $art!="" then {artifact:$art} else {} end)')"
+
+  jq --arg id "$ID" --arg now "$NOW" --argjson patch "$patch" '
+    .updated = $now
+    | (if any(.trees[]?; .id == $id)
+         then .trees = (.trees | map(if .id == $id then . + $patch else . end))
+         else .trees += [ ({id:$id, tree:$id} + $patch) ] end)
+  ' trees.json > trees.json.tmp && mv trees.json.tmp trees.json
+
+  git add -A
+  git commit -q -m "ci: tree $ID $STATUS" >/dev/null 2>&1 || true
+  git push -q 2>/dev/null || echo "ci-tree: git push failed" >&2 )
+
+echo "ci-tree: $ID -> $STATUS ($BRANCH@$COMMIT)"

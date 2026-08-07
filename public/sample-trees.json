@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "updated": "2026-08-07T10:15:00Z",
+  "trees": [
+    {
+      "id": "billie",
+      "tree": "linux-oneplus-billie",
+      "device": "OnePlus Nord N10 5G",
+      "repo": "https://github.com/stormbreaker-project/linux-oneplus-billie",
+      "branch": "lineage-23.0",
+      "commit": "9f3a1c2d5e",
+      "date": "2026-08-07T09:52:00Z",
+      "status": "success",
+      "logUrl": "https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/logs/billie-20260807-0930.log",
+      "artifact": ""
+    },
+    {
+      "id": "surya",
+      "tree": "kernel_xiaomi_surya",
+      "device": "Poco X3 / X3 NFC",
+      "repo": "https://github.com/stormbreaker-project/kernel_xiaomi_surya",
+      "branch": "lineage-21",
+      "commit": "a1b2c3d4e5",
+      "date": "2026-08-07T10:05:00Z",
+      "status": "building",
+      "artifact": ""
+    },
+    {
+      "id": "lavender",
+      "tree": "kernel_xiaomi_lavender",
+      "device": "Redmi Note 7",
+      "repo": "https://github.com/stormbreaker-project/kernel_xiaomi_lavender",
+      "branch": "lineage-20",
+      "commit": "77de0aa1b2",
+      "date": "2026-08-06T22:10:00Z",
+      "status": "failed",
+      "logUrl": "https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/logs/lavender-20260806-2200.log",
+      "artifact": ""
+    },
+    {
+      "id": "avicii",
+      "tree": "kernel_oneplus_avicii",
+      "device": "OnePlus Nord",
+      "repo": "https://github.com/stormbreaker-project/kernel_oneplus_avicii",
+      "branch": "lineage-21",
+      "commit": "",
+      "date": "",
+      "status": "unknown",
+      "artifact": ""
+    }
+  ]
+}

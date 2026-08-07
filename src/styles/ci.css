@@ -13,7 +13,10 @@
 .ci-brand img { border-radius: 8px; display: block; }
 .ci-brand-name { font-family: 'Space Grotesk', sans-serif; font-size: 1.02rem; letter-spacing: .2px; }
 .ci-brand-name b { color: var(--brand); font-weight: 700; }
-.ci-actions { display: flex; align-items: center; gap: 12px; }
+.ci-nav-links { display: flex; align-items: center; gap: 20px; margin-left: 8px; }
+.ci-nav-links a { color: var(--muted); font-size: .9rem; font-weight: 500; transition: color .2s; }
+.ci-nav-links a:hover { color: var(--text); }
+.ci-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .ci-back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; font-weight: 500; transition: color .2s; }
 .ci-back svg { width: 16px; height: 16px; }
 .ci-back:hover { color: var(--text); }
@@ -64,8 +67,13 @@ section { padding: 44px 0 80px; }
 .s-failed    { color: #ff6b7d; background: rgba(255,107,125,.10); border: 1px solid rgba(255,107,125,.28); }
 .s-running   { color: var(--brand); background: rgba(var(--brand-rgb),.12); border: 1px solid rgba(var(--brand-rgb),.30); }
 .s-running::before { animation: ci-pulse 1.2s infinite; }
-.s-queued, .s-cancelled { color: var(--faint); background: rgba(150,150,170,.08); border: 1px solid var(--border); }
+.s-building  { color: var(--brand); background: rgba(var(--brand-rgb),.12); border: 1px solid rgba(var(--brand-rgb),.30); }
+.s-building::before { animation: ci-pulse 1.2s infinite; }
+.s-queued, .s-cancelled, .s-unknown { color: var(--faint); background: rgba(150,150,170,.08); border: 1px solid var(--border); }
 @keyframes ci-pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+
+/* status pill can also be a button (opens the log) */
+button.b-status { font: inherit; font-size: .72rem; cursor: pointer; }
 
 .b-main { min-width: 0; }
 .b-title { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -121,3 +129,25 @@ section { padding: 44px 0 80px; }
   .b-actions { justify-content: flex-start; }
   .ci-head { align-items: stretch; }
 }
+
+/* ---------- Kernel trees table ---------- */
+.tree-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.tree-table { width: 100%; border-collapse: collapse; font-size: .9rem; min-width: 720px; }
+.tree-table thead th {
+  text-align: left; padding: 13px 16px; color: var(--faint); font-weight: 600;
+  font-size: .72rem; text-transform: uppercase; letter-spacing: .6px;
+  border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--surface-2);
+}
+.tree-table td { padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.tree-table tbody tr:last-child td { border-bottom: 0; }
+.tree-table tbody tr:hover { background: var(--surface-2); }
+.t-tree { font-weight: 600; }
+.t-tree a { color: var(--text); }
+.t-tree a:hover { color: var(--brand); }
+.t-device { display: block; color: var(--faint); font-size: .8rem; font-weight: 400; margin-top: 2px; }
+.tree-table code { font-family: 'Space Grotesk', ui-monospace, monospace; font-size: .82rem; color: var(--muted); }
+.tree-table a code { color: var(--brand); }
+.t-date { white-space: nowrap; color: var(--muted); }
+.t-dim { color: var(--faint); }
+.t-todo { color: var(--faint); font-size: .72rem; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; }
+.t-artifact { color: var(--brand); font-weight: 600; }

@@ -1,178 +1,130 @@
 ---
 import Base from '../layouts/Base.astro';
+import LogModal from '../components/LogModal.astro';
 ---
-<Base title="StormBreaker CI — Build status" description="Live status of Team StormBreaker kernel builds.">
+<Base title="StormBreaker CI — Kernel trees" description="Build status of the kernel trees Team StormBreaker maintains.">
   <main>
     <section>
       <div class="wrap">
         <div class="ci-head">
           <div>
-            <span class="kicker">Build status</span>
-            <h1>Continuous Integration</h1>
-            <p class="ci-sub">Live status of StormBreaker kernel builds. <span id="ci-updated"></span></p>
+            <span class="kicker">Kernel CI</span>
+            <h1>Maintained trees</h1>
+            <p class="ci-sub">Build status of the kernel trees we maintain. <span id="ci-updated"></span></p>
           </div>
           <div class="ci-toolbar">
             <div class="ci-filters" id="ci-filters">
               <button class="chip is-on" data-filter="all">All</button>
-              <button class="chip" data-filter="running">Running</button>
+              <button class="chip" data-filter="building">Building</button>
               <button class="chip" data-filter="success">Success</button>
               <button class="chip" data-filter="failed">Failed</button>
             </div>
-            <input class="ci-search" id="ci-search" type="search" placeholder="Filter by device, maintainer…" aria-label="Filter builds" />
+            <input class="ci-search" id="ci-search" type="search" placeholder="Filter trees…" aria-label="Filter trees" />
           </div>
         </div>
 
-        <div class="ci-list" id="ci-list">
-          <p class="ci-status" id="ci-status">Loading builds…</p>
+        <div class="tree-wrap">
+          <table class="tree-table" id="tree-table">
+            <thead>
+              <tr>
+                <th>Tree</th><th>Branch</th><th>Commit / Tag</th><th>Date</th><th>Build Status</th><th>Artifact</th>
+              </tr>
+            </thead>
+            <tbody id="tree-body"></tbody>
+          </table>
         </div>
+        <p class="ci-status" id="ci-status">Loading trees…</p>
       </div>
     </section>
   </main>
 
-  <div class="log-modal" id="log-modal" hidden>
-    <div class="log-backdrop" data-close></div>
-    <div class="log-panel glass">
-      <div class="log-head">
-        <span class="log-title" id="log-title">Build log</span>
-        <div class="log-head-actions">
-          <a class="log-raw" id="log-raw" target="_blank" rel="noopener">Raw</a>
-          <button class="log-close" id="log-close" aria-label="Close" data-close>✕</button>
-        </div>
-      </div>
-      <pre class="log-body" id="log-body">Loading…</pre>
-    </div>
-  </div>
+  <LogModal />
 </Base>
 
 <script>
   import { CI } from '../config/ci';
+  import { esc, timeAgo, STATUS_LABELS, setupLogViewer } from '../lib/ci-client';
 
-  const listEl = document.getElementById('ci-list')!;
+  const bodyEl = document.getElementById('tree-body')!;
   const statusEl = document.getElementById('ci-status')!;
   const updatedEl = document.getElementById('ci-updated')!;
   const searchEl = document.getElementById('ci-search') as HTMLInputElement;
   const filtersEl = document.getElementById('ci-filters')!;
+  const tableEl = document.getElementById('tree-table')!;
+  const openLog = setupLogViewer();
 
   let all: any[] = [];
   let filter = 'all';
   let query = '';
 
-  const esc = (s: unknown) =>
-    String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-  const LABELS: Record<string, string> = {
-    success: 'Success', failed: 'Failed', running: 'Running', queued: 'Queued', cancelled: 'Cancelled',
-  };
-
-  function timeAgo(iso?: string) {
-    if (!iso) return '';
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return '';
-    const s = Math.floor((Date.now() - d.getTime()) / 1000);
-    if (s < 60) return 'just now';
-    const m = Math.floor(s / 60); if (m < 60) return `${m}m ago`;
-    const h = Math.floor(m / 60); if (h < 24) return `${h}h ago`;
-    const dy = Math.floor(h / 24); if (dy < 30) return `${dy}d ago`;
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  function commitCell(t: any) {
+    const ref = t.tag || t.commit;
+    if (!ref) return '<span class="t-dim">—</span>';
+    const label = t.tag ? esc(t.tag) : esc(String(t.commit).slice(0, 10));
+    let url = '';
+    if (t.repo) url = t.tag ? `${t.repo}/releases/tag/${t.tag}` : `${t.repo}/commit/${t.commit}`;
+    return url ? `<a href="${esc(url)}" target="_blank" rel="noopener"><code>${label}</code></a>` : `<code>${label}</code>`;
   }
 
-  function dur(sec?: number) {
-    if (sec == null) return '';
-    const m = Math.floor(sec / 60), s = sec % 60;
-    return m ? `${m}m ${s}s` : `${s}s`;
-  }
-
-  function row(b: any) {
-    const st = String(b.status || 'queued').toLowerCase();
-    const cref = [b.branch, b.commit].filter(Boolean).join('@');
-    const commit = cref
-      ? (b.commitUrl ? `<a href="${esc(b.commitUrl)}" target="_blank" rel="noopener">${esc(cref)}</a>` : esc(cref))
-      : '';
-    const by = b.maintainer ? `by ${esc(b.maintainer)}` : '';
-    const meta = [b.version && esc(b.version), b.android && `Android ${esc(b.android)}`, commit, by].filter(Boolean).join(' · ');
-    const typeLabel = b.type === 'kernel' ? 'Kernel' : (b.rom ? `ROM · ${esc(b.rom)}` : 'ROM');
-    const time = st === 'running' ? 'running…' : timeAgo(b.finished || b.started);
-    const d = dur(b.durationSec);
-    const dl = b.downloadUrl ? `<a class="btn btn-ghost" href="${esc(b.downloadUrl)}" target="_blank" rel="noopener">Download</a>` : '';
-    const log = b.logUrl ? `<button type="button" class="b-log" data-log="${esc(b.logUrl)}" data-id="${esc(b.id)}">Log</button>` : '';
-    return `<div class="build" data-status="${esc(st)}">
-      <span class="b-status s-${esc(st)}">${esc(LABELS[st] || st)}</span>
-      <div class="b-main">
-        <div class="b-title"><span class="b-device">${esc(b.device || '?')}</span>${b.model ? `<span class="b-model">${esc(b.model)}</span>` : ''}<span class="b-type">${typeLabel}</span></div>
-        ${meta ? `<div class="b-meta">${meta}</div>` : ''}
-      </div>
-      <div class="b-time">${esc(time)}${d ? `<div class="b-dur">${esc(d)}</div>` : ''}</div>
-      <div class="b-actions">${dl}${log}</div>
-    </div>`;
+  function row(t: any) {
+    const st = String(t.status || 'unknown').toLowerCase();
+    const tree = t.repo
+      ? `<a href="${esc(t.repo)}" target="_blank" rel="noopener">${esc(t.tree || t.id)}</a>`
+      : esc(t.tree || t.id);
+    const device = t.device ? `<span class="t-device">${esc(t.device)}</span>` : '';
+    const label = esc(STATUS_LABELS[st] || st);
+    const status = t.logUrl
+      ? `<button type="button" class="b-status s-${esc(st)}" data-log="${esc(t.logUrl)}" data-id="${esc(t.tree || t.id)}">${label}</button>`
+      : `<span class="b-status s-${esc(st)}">${label}</span>`;
+    const artifact = t.artifact
+      ? `<a class="t-artifact" href="${esc(t.artifact)}" target="_blank" rel="noopener">Download</a>`
+      : `<span class="t-todo">TODO</span>`;
+    return `<tr data-status="${esc(st)}">
+      <td class="t-tree">${tree}${device}</td>
+      <td>${t.branch ? `<code>${esc(t.branch)}</code>` : '<span class="t-dim">—</span>'}</td>
+      <td>${commitCell(t)}</td>
+      <td class="t-date">${timeAgo(t.date) ? esc(timeAgo(t.date)) : '<span class="t-dim">never</span>'}</td>
+      <td>${status}</td>
+      <td>${artifact}</td>
+    </tr>`;
   }
 
   function render() {
-    listEl.querySelectorAll('.build').forEach((e) => e.remove());
     const q = query.trim().toLowerCase();
-    const items = all.filter((b) =>
-      (filter === 'all' || String(b.status || '').toLowerCase() === filter) &&
-      (!q || `${b.device || ''} ${b.model || ''} ${b.maintainer || ''} ${b.rom || ''}`.toLowerCase().includes(q)),
-    );
-    if (!all.length) { statusEl.style.display = ''; statusEl.textContent = 'No builds reported yet.'; return; }
-    if (!items.length) { statusEl.style.display = ''; statusEl.textContent = 'No builds match this filter.'; return; }
+    const items = all.filter((t) =>
+      (filter === 'all' || String(t.status || '').toLowerCase() === filter) &&
+      (!q || `${t.tree || ''} ${t.id || ''} ${t.device || ''}`.toLowerCase().includes(q)));
+    bodyEl.innerHTML = '';
+    if (!all.length) { tableEl.style.display = 'none'; statusEl.style.display = ''; statusEl.textContent = 'No trees defined yet.'; return; }
+    if (!items.length) { tableEl.style.display = 'none'; statusEl.style.display = ''; statusEl.textContent = 'No trees match this filter.'; return; }
+    tableEl.style.display = '';
     statusEl.style.display = 'none';
-    listEl.insertAdjacentHTML('beforeend', items.map(row).join(''));
+    bodyEl.innerHTML = items.map(row).join('');
   }
 
   async function load() {
     let data: any = null;
-    try {
-      const r = await fetch(CI.dataUrl, { cache: 'no-store' });
-      if (r.ok) data = await r.json();
-    } catch (e) {}
+    try { const r = await fetch(CI.treesUrl, { cache: 'no-store' }); if (r.ok) data = await r.json(); } catch (e) {}
     if (data) {
       updatedEl.textContent = data.updated ? `Updated ${timeAgo(data.updated)}` : '';
     } else {
-      try {
-        const r = await fetch('/sample-builds.json', { cache: 'no-store' });
-        if (r.ok) { data = await r.json(); updatedEl.textContent = '(sample data)'; }
-      } catch (e) {}
+      try { const r = await fetch('/sample-trees.json', { cache: 'no-store' }); if (r.ok) { data = await r.json(); updatedEl.textContent = '(sample data)'; } } catch (e) {}
     }
-    if (!data) { statusEl.style.display = ''; statusEl.textContent = 'Could not load build data.'; return; }
-    all = Array.isArray(data.builds) ? data.builds : [];
+    if (!data) { tableEl.style.display = 'none'; statusEl.style.display = ''; statusEl.textContent = 'Could not load tree data.'; return; }
+    all = Array.isArray(data.trees) ? data.trees : [];
     render();
   }
 
-  // ---- log viewer ----
-  const modal = document.getElementById('log-modal')!;
-  const logTitle = document.getElementById('log-title')!;
-  const logBody = document.getElementById('log-body')!;
-  const logRaw = document.getElementById('log-raw') as HTMLAnchorElement;
-
-  function openLog(url: string, id: string) {
-    logTitle.textContent = id;
-    logRaw.href = url;
-    logBody.textContent = 'Loading…';
-    modal.hidden = false;
-    fetch(url, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
-      .then((t) => { logBody.textContent = t.trim() || '(empty log)'; logBody.scrollTop = logBody.scrollHeight; })
-      .catch(() => { logBody.textContent = 'Could not load this log.'; });
-  }
-  function closeLog() { modal.hidden = true; }
-
-  modal.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).hasAttribute('data-close')) closeLog();
-  });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLog(); });
-  listEl.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest('.b-log') as HTMLElement | null;
+  bodyEl.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('.b-status') as HTMLElement | null;
     if (btn && btn.dataset.log) { e.preventDefault(); openLog(btn.dataset.log, btn.dataset.id || 'Build log'); }
   });
-
-  filtersEl.querySelectorAll('.chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      filtersEl.querySelectorAll('.chip').forEach((c) => c.classList.remove('is-on'));
-      chip.classList.add('is-on');
-      filter = chip.getAttribute('data-filter') || 'all';
-      render();
-    });
-  });
+  filtersEl.querySelectorAll('.chip').forEach((chip) => chip.addEventListener('click', () => {
+    filtersEl.querySelectorAll('.chip').forEach((c) => c.classList.remove('is-on'));
+    chip.classList.add('is-on');
+    filter = chip.getAttribute('data-filter') || 'all';
+    render();
+  }));
   searchEl.addEventListener('input', () => { query = searchEl.value; render(); });
 
   load();

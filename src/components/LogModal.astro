@@ -1,0 +1,16 @@
+---
+// Shared log viewer. Wired by setupLogViewer() from lib/ci-client.
+---
+<div class="log-modal" id="log-modal" hidden>
+  <div class="log-backdrop" data-close></div>
+  <div class="log-panel glass">
+    <div class="log-head">
+      <span class="log-title" id="log-title">Build log</span>
+      <div class="log-head-actions">
+        <a class="log-raw" id="log-raw" target="_blank" rel="noopener">Raw</a>
+        <button class="log-close" id="log-close" aria-label="Close" data-close>✕</button>
+      </div>
+    </div>
+    <pre class="log-body" id="log-body">Loading…</pre>
+  </div>
+</div>
