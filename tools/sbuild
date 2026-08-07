@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+#
+# sbuild — StormBreaker build wrapper.
+#
+# Runs a ROM or kernel build, then reports status + a trimmed log to the
+# ci-data repo that ci.squadri.me reads. No live streaming: it publishes
+# "running" at the start, and "success"/"failed" + the log at the end.
+#
+# Put this on your PATH (e.g. ~/bin/sbuild) and `chmod +x` it.
+#
+# Config (env vars, or a ~/.sbuildrc that this sources):
+#   SB_CI_DATA     path to a LOCAL clone of the ci-data repo (with push access)
+#   SB_MAINTAINER  your name/handle for "personal build" attribution
+#                  (defaults to `git config user.name`)
+#   SB_LOG_LINES   how many tail lines of the log to upload (default 4000)
+#
+# Usage:
+#   sbuild <device> [-t <mka target>] [-r <rom name>] [--kernel] [--cmd "..."]
+#
+# Examples:
+#   sbuild billie                       # source envsetup; breakfast billie; mka bacon
+#   sbuild billie -t updatepackage -r StormBreakerOS
+#   sbuild surya --kernel --cmd "./build.sh surya"
+#
+# Requires: bash, git, jq, GNU coreutils date (i.e. a Linux build host).
+
+set -uo pipefail
+
+# ---------- config ----------
+[ -f "$HOME/.sbuildrc" ] && source "$HOME/.sbuildrc"
+: "${SB_CI_DATA:?set SB_CI_DATA to your local ci-data clone path}"
+MAINTAINER="${SB_MAINTAINER:-$(git config user.name 2>/dev/null || echo unknown)}"
+LOG_LINES="${SB_LOG_LINES:-4000}"
+LOGBASE="https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/logs"
+
+# ---------- args ----------
+DEVICE="${1:?usage: sbuild <device> [-t target] [-r rom] [--kernel] [--cmd \"...\"]}"; shift
+TARGET="bacon"; ROM=""; TYPE="rom"; CMD=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -t) TARGET="$2"; shift 2;;
+    -r) ROM="$2"; shift 2;;
+    --kernel) TYPE="kernel"; shift;;
+    --cmd) CMD="$2"; shift 2;;
+    *) echo "sbuild: unknown arg '$1'" >&2; shift;;
+  esac
+done
+
+ID="${DEVICE}-$(date -u +%Y%m%d-%H%M%S)"
+START="$(date -u +%FT%TZ)"
+START_EPOCH="$(date -u +%s)"
+LOG="$(mktemp -t sbuild-XXXXXX).log"
+RAW="$SB_CI_DATA/builds.json"
+COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo '')"
+BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+
+# these get filled in on completion
+FINISHED=""; DURSEC=""; LOGURL=""; DLURL=""
+
+# ---------- publish helper ----------
+publish() { # $1 = status
+  ( cd "$SB_CI_DATA" || exit 1
+    git pull -q --rebase --autostash 2>/dev/null || true
+    [ -f "$RAW" ] || echo '{"schema":1,"builds":[]}' > "$RAW"
+
+    rec="$(jq -nc \
+      --arg id "$ID" --arg device "$DEVICE" --arg maintainer "$MAINTAINER" \
+      --arg type "$TYPE" --arg rom "$ROM" --arg target "$TARGET" --arg status "$1" \
+      --arg branch "$BRANCH" --arg commit "$COMMIT" --arg started "$START" \
+      --arg finished "$FINISHED" --arg dur "$DURSEC" --arg log "$LOGURL" --arg dl "$DLURL" '
+      {id:$id, device:$device, maintainer:$maintainer, type:$type,
+       rom:(if $rom=="" then null else $rom end), target:$target,
+       status:$status, branch:$branch, commit:$commit, started:$started}
+      + (if $finished!="" then {finished:$finished} else {} end)
+      + (if $dur!="" then {durationSec:($dur|tonumber)} else {} end)
+      + (if $log!="" then {logUrl:$log} else {} end)
+      + (if $dl!="" then {downloadUrl:$dl} else {} end)')"
+
+    jq --argjson rec "$rec" --arg id "$ID" --arg now "$(date -u +%FT%TZ)" '
+      .updated=$now
+      | .builds = ([$rec] + (.builds | map(select(.id != $id))))[0:100]
+    ' "$RAW" > "$RAW.tmp" && mv "$RAW.tmp" "$RAW"
+
+    git add -A
+    git commit -q -m "ci: $ID $1" >/dev/null 2>&1 || true
+    git push -q 2>/dev/null || echo "sbuild: warning: git push failed" >&2
+  )
+}
+
+# ---------- run ----------
+echo "sbuild: $ID  ($TYPE, $DEVICE, target=$TARGET, by $MAINTAINER)"
+publish running
+
+if [ -n "$CMD" ]; then
+  bash -lc "$CMD" 2>&1 | tee "$LOG"
+else
+  # default AOSP/ROM flow
+  ( source build/envsetup.sh && breakfast "$DEVICE" && mka "$TARGET" ) 2>&1 | tee "$LOG"
+fi
+CODE=${PIPESTATUS[0]}
+
+# ---------- finalize ----------
+FINISHED="$(date -u +%FT%TZ)"
+DURSEC="$(( $(date -u +%s) - START_EPOCH ))"
+
+mkdir -p "$SB_CI_DATA/logs"
+tail -n "$LOG_LINES" "$LOG" > "$SB_CI_DATA/logs/$ID.log"
+LOGURL="$LOGBASE/$ID.log"
+
+# OPTIONAL: on success, hand off to your existing upload step (e.g. SourceForge)
+# and capture the public URL into DLURL, e.g.:
+#   if [ "$CODE" -eq 0 ]; then DLURL="$(my-upload.sh "$DEVICE")"; fi
+
+if [ "$CODE" -eq 0 ]; then
+  echo "sbuild: build passed in ${DURSEC}s"
+  publish success
+else
+  echo "sbuild: build FAILED (exit $CODE) — log at $LOGURL"
+  publish failed
+fi
+
+rm -f "$LOG"
+exit "$CODE"
