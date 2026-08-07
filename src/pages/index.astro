@@ -1,0 +1,137 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="StormBreaker CI — Build status" description="Live status of Team StormBreaker kernel builds.">
+  <main>
+    <section>
+      <div class="wrap">
+        <div class="ci-head">
+          <div>
+            <span class="kicker">Build status</span>
+            <h1>Continuous Integration</h1>
+            <p class="ci-sub">Live status of StormBreaker kernel builds. <span id="ci-updated"></span></p>
+          </div>
+          <div class="ci-toolbar">
+            <div class="ci-filters" id="ci-filters">
+              <button class="chip is-on" data-filter="all">All</button>
+              <button class="chip" data-filter="running">Running</button>
+              <button class="chip" data-filter="success">Success</button>
+              <button class="chip" data-filter="failed">Failed</button>
+            </div>
+            <input class="ci-search" id="ci-search" type="search" placeholder="Filter by device…" aria-label="Filter by device" />
+          </div>
+        </div>
+
+        <div class="ci-list" id="ci-list">
+          <p class="ci-status" id="ci-status">Loading builds…</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</Base>
+
+<script>
+  import { CI } from '../config/ci';
+
+  const listEl = document.getElementById('ci-list')!;
+  const statusEl = document.getElementById('ci-status')!;
+  const updatedEl = document.getElementById('ci-updated')!;
+  const searchEl = document.getElementById('ci-search') as HTMLInputElement;
+  const filtersEl = document.getElementById('ci-filters')!;
+
+  let all: any[] = [];
+  let filter = 'all';
+  let query = '';
+
+  const esc = (s: unknown) =>
+    String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const LABELS: Record<string, string> = {
+    success: 'Success', failed: 'Failed', running: 'Running', queued: 'Queued', cancelled: 'Cancelled',
+  };
+
+  function timeAgo(iso?: string) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const s = Math.floor((Date.now() - d.getTime()) / 1000);
+    if (s < 60) return 'just now';
+    const m = Math.floor(s / 60); if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60); if (h < 24) return `${h}h ago`;
+    const dy = Math.floor(h / 24); if (dy < 30) return `${dy}d ago`;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function dur(sec?: number) {
+    if (sec == null) return '';
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return m ? `${m}m ${s}s` : `${s}s`;
+  }
+
+  function row(b: any) {
+    const st = String(b.status || 'queued').toLowerCase();
+    const cref = [b.branch, b.commit].filter(Boolean).join('@');
+    const commit = cref
+      ? (b.commitUrl ? `<a href="${esc(b.commitUrl)}" target="_blank" rel="noopener">${esc(cref)}</a>` : esc(cref))
+      : '';
+    const meta = [b.version && esc(b.version), b.android && `Android ${esc(b.android)}`, commit].filter(Boolean).join(' · ');
+    const time = st === 'running' ? 'running…' : timeAgo(b.finished || b.started);
+    const d = dur(b.durationSec);
+    const dl = b.downloadUrl ? `<a class="btn btn-ghost" href="${esc(b.downloadUrl)}" target="_blank" rel="noopener">Download</a>` : '';
+    const log = b.logUrl ? `<a class="b-log" href="${esc(b.logUrl)}" target="_blank" rel="noopener">Log</a>` : '';
+    return `<div class="build" data-status="${esc(st)}">
+      <span class="b-status s-${esc(st)}">${esc(LABELS[st] || st)}</span>
+      <div class="b-main">
+        <div class="b-title"><span class="b-device">${esc(b.device || '?')}</span>${b.model ? `<span class="b-model">${esc(b.model)}</span>` : ''}</div>
+        ${meta ? `<div class="b-meta">${meta}</div>` : ''}
+      </div>
+      <div class="b-time">${esc(time)}${d ? `<div class="b-dur">${esc(d)}</div>` : ''}</div>
+      <div class="b-actions">${dl}${log}</div>
+    </div>`;
+  }
+
+  function render() {
+    listEl.querySelectorAll('.build').forEach((e) => e.remove());
+    const q = query.trim().toLowerCase();
+    const items = all.filter((b) =>
+      (filter === 'all' || String(b.status || '').toLowerCase() === filter) &&
+      (!q || `${b.device || ''} ${b.model || ''}`.toLowerCase().includes(q)),
+    );
+    if (!all.length) { statusEl.style.display = ''; statusEl.textContent = 'No builds reported yet.'; return; }
+    if (!items.length) { statusEl.style.display = ''; statusEl.textContent = 'No builds match this filter.'; return; }
+    statusEl.style.display = 'none';
+    listEl.insertAdjacentHTML('beforeend', items.map(row).join(''));
+  }
+
+  async function load() {
+    let data: any = null;
+    try {
+      const r = await fetch(CI.dataUrl, { cache: 'no-store' });
+      if (r.ok) data = await r.json();
+    } catch (e) {}
+    if (data) {
+      updatedEl.textContent = data.updated ? `Updated ${timeAgo(data.updated)}` : '';
+    } else {
+      try {
+        const r = await fetch('/sample-builds.json', { cache: 'no-store' });
+        if (r.ok) { data = await r.json(); updatedEl.textContent = '(sample data)'; }
+      } catch (e) {}
+    }
+    if (!data) { statusEl.style.display = ''; statusEl.textContent = 'Could not load build data.'; return; }
+    all = Array.isArray(data.builds) ? data.builds : [];
+    render();
+  }
+
+  filtersEl.querySelectorAll('.chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      filtersEl.querySelectorAll('.chip').forEach((c) => c.classList.remove('is-on'));
+      chip.classList.add('is-on');
+      filter = chip.getAttribute('data-filter') || 'all';
+      render();
+    });
+  });
+  searchEl.addEventListener('input', () => { query = searchEl.value; render(); });
+
+  load();
+  setInterval(load, CI.refreshMs);
+</script>

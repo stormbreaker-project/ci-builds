@@ -1,0 +1,67 @@
+/* Design tokens — color/theme variables, radius, layout width.
+   Dark is the default; [data-theme="light"] overrides the palette.
+   --brand-rgb feeds every brand tint (glows, shadows, soft fills). */
+:root {
+  --bg: #08080f;
+  --bg-2: #0d0d1a;
+  --surface: #12121f;
+  --surface-2: #16162a;
+  --border: #22223a;
+  --text: #ececf5;
+  --muted: #9a9ab5;
+  --faint: #6b6b85;
+
+  --brand: #C7E7FF;            /* base brand colour */
+  --brand-rgb: 199, 231, 255;
+  --brand-2: #4d8dff;
+  --accent: #35e0d4;
+  --brand-text: #0a1020;       /* text/icon colour on brand-filled surfaces */
+  --glow: rgba(199, 231, 255, 0.4);
+
+  /* Frosted-glass surfaces */
+  --glass-bg: rgba(22, 24, 44, 0.45);
+  --glass-border: rgba(199, 231, 255, 0.14);
+  --glass-highlight: rgba(255, 255, 255, 0.10);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --glass-blur: 16px;
+
+  --header-bg: rgba(8,8,15,0.6);
+  --header-bg-scrolled: rgba(8,8,15,0.82);
+  --menu-bg: rgba(8,8,15,0.97);
+  --btn-ghost-bg: rgba(255,255,255,0.02);
+  --radius: 16px;
+  --max: 1160px;
+}
+
+/* Light theme — brand darkens so it stays readable on light surfaces. */
+:root[data-theme="light"] {
+  --bg: #f6f7fb;
+  --bg-2: #eef0f7;
+  --surface: #ffffff;
+  --surface-2: #f2f3fa;
+  --border: #e3e4ef;
+  --text: #14142a;
+  --muted: #55566f;
+  --faint: #8687a0;
+
+  --brand: #2f6fe0;
+  --brand-rgb: 47, 111, 224;
+  --brand-text: #ffffff;
+  --glow: rgba(47, 111, 224, 0.28);
+
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.75);
+  --glass-highlight: rgba(255, 255, 255, 0.65);
+  --glass-shadow: 0 10px 30px rgba(31, 40, 80, 0.10);
+
+  --header-bg: rgba(255,255,255,0.7);
+  --header-bg-scrolled: rgba(255,255,255,0.85);
+  --menu-bg: rgba(255,255,255,0.97);
+  --btn-ghost-bg: rgba(20,20,42,0.03);
+}
+
+/* Where backdrop-filter isn't supported, fall back to a solid surface so
+   glassy panels stay readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-bg: var(--surface); }
+}

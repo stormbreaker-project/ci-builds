@@ -1,0 +1,17 @@
+{
+  "name": "stormbreaker-ci",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "deploy": "astro build && gh-pages-clean && gh-pages -d dist --dotfiles -m \"Deploy CI [skip ci]\"",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "astro": "^5.18.2",
+    "gh-pages": "^6.3.0"
+  }
+}

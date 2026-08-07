@@ -1,0 +1,10 @@
+---
+import { CI } from '../config/ci';
+const year = new Date().getFullYear();
+---
+<footer class="ci-footer">
+  <div class="wrap ci-foot-inner">
+    <span>© {year} Team StormBreaker</span>
+    <a href={CI.site} target="_blank" rel="noopener">stormbreaker.squadri.me</a>
+  </div>
+</footer>
