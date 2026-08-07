@@ -31,7 +31,7 @@ set -uo pipefail
 : "${SB_CI_DATA:?set SB_CI_DATA to your local ci-data clone path}"
 MAINTAINER="${SB_MAINTAINER:-$(git config user.name 2>/dev/null || echo unknown)}"
 LOG_LINES="${SB_LOG_LINES:-4000}"
-LOGBASE="https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/logs"
+LOGBASE="https://raw.githubusercontent.com/stormbreaker-project/ci-data/reikon/logs"
 
 # ---------- args ----------
 DEVICE="${1:?usage: sbuild <device> [-t target] [-r rom] [--kernel] [--cmd \"...\"]}"; shift
