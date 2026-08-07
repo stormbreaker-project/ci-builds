@@ -6,19 +6,24 @@
       "id": "billie-20260807-1005",
       "device": "billie",
       "model": "OnePlus Nord N10 5G",
+      "maintainer": "danascape",
+      "type": "rom",
+      "rom": "StormBreakerOS",
+      "target": "bacon",
       "status": "running",
-      "version": "StormBreaker r4",
       "android": "14",
       "branch": "lineage-21",
       "commit": "9f3a1c2",
       "commitUrl": "https://github.com/stormbreaker-project/linux-oneplus-billie",
-      "started": "2026-08-07T10:05:00Z",
-      "toolchain": "stormbreaker-clang"
+      "started": "2026-08-07T10:05:00Z"
     },
     {
       "id": "surya-20260807-0930",
       "device": "surya",
       "model": "Poco X3 / X3 NFC",
+      "maintainer": "danascape",
+      "type": "kernel",
+      "target": "",
       "status": "success",
       "version": "StormBreaker r18",
       "android": "14",
@@ -29,30 +34,34 @@
       "finished": "2026-08-07T09:52:10Z",
       "durationSec": 1330,
       "downloadUrl": "https://sourceforge.net/projects/stormbreakerdevices/files/",
-      "sizeBytes": 41943040,
-      "logUrl": "https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/logs/surya-20260807-0930.txt",
-      "toolchain": "stormbreaker-clang"
+      "logUrl": "https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/logs/surya-20260807-0930.log"
     },
     {
       "id": "lavender-20260807-0900",
       "device": "lavender",
       "model": "Redmi Note 7",
+      "maintainer": "danascape",
+      "type": "rom",
+      "rom": "StormBreakerOS",
+      "target": "bacon",
       "status": "success",
-      "version": "StormBreaker r22",
       "android": "13",
       "branch": "lineage-20",
       "commit": "77de0aa",
       "commitUrl": "https://github.com/stormbreaker-project/kernel_xiaomi_lavender",
       "started": "2026-08-07T09:00:00Z",
-      "finished": "2026-08-07T09:19:40Z",
-      "durationSec": 1180,
+      "finished": "2026-08-07T09:41:40Z",
+      "durationSec": 2500,
       "downloadUrl": "https://sourceforge.net/projects/stormbreakerdevices/files/",
-      "toolchain": "stormbreaker-clang"
+      "logUrl": "https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/logs/lavender-20260807-0900.log"
     },
     {
       "id": "avicii-20260807-0820",
       "device": "avicii",
       "model": "OnePlus Nord",
+      "maintainer": "danascape",
+      "type": "kernel",
+      "target": "",
       "status": "failed",
       "version": "StormBreaker r7",
       "android": "14",
@@ -62,19 +71,20 @@
       "started": "2026-08-07T08:20:00Z",
       "finished": "2026-08-07T08:26:12Z",
       "durationSec": 372,
-      "logUrl": "https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/logs/avicii-20260807-0820.txt",
-      "toolchain": "stormbreaker-clang"
+      "logUrl": "https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/logs/avicii-20260807-0820.log"
     },
     {
       "id": "ginkgo-20260807-0800",
       "device": "ginkgo",
       "model": "Redmi Note 8",
+      "maintainer": "danascape",
+      "type": "rom",
+      "rom": "StormBreakerOS",
+      "target": "bacon",
       "status": "queued",
-      "version": "StormBreaker r12",
       "android": "13",
       "branch": "lineage-20",
-      "started": "2026-08-07T08:00:00Z",
-      "toolchain": "stormbreaker-clang"
+      "started": "2026-08-07T08:00:00Z"
     }
   ]
 }
