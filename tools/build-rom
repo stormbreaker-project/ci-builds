@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+
+# Copyright (C) 2019 Saalim Quadri <danascape@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# ROM build wrapper with StormCI reporting (ci.squadri.me).
+#
+# CI reporting is OPT-IN: it only runs when SB_CI_DATA is set and `jq` exists,
+# so without config this behaves exactly like the original build-rom.
+#
+# Config (env or ~/.sbuildrc):
+#   SB_CI_DATA     local clone of the ci-data repo (with push access)  -> enables CI
+#   SB_MAINTAINER  your handle for attribution (default: git user.name)
+#   SB_ROM         friendly ROM name shown on the dashboard (optional)
+#   SB_LOG_LINES   tail lines of the log to upload (default 4000)
+
+[ -f "$HOME/.sbuildrc" ] && source "$HOME/.sbuildrc"
+
+# Arguments check
+if [ -z "${1}" ] || [ -z "${2}" ] || [ -z "${3}" ]; then
+	echo -e "build-rom <device-name> <variant> <package-name>"
+	exit 1
+fi
+
+# Store variables
+DEVICE="$1"
+VARIANT="$2"
+PACKAGE_NAME="$3"
+ROM_DIR="$PWD"
+
+# ---- StormCI setup ----
+CI_ENABLED=0
+if [ -n "${SB_CI_DATA:-}" ] && command -v jq >/dev/null 2>&1; then CI_ENABLED=1; fi
+MAINTAINER="${SB_MAINTAINER:-$(git config user.name 2>/dev/null || echo unknown)}"
+ROM_NAME="${SB_ROM:-}"
+LOG_LINES="${SB_LOG_LINES:-4000}"
+LOGBASE="https://raw.githubusercontent.com/stormbreaker-project/ci-data/main/logs"
+
+BUILD_ID="${DEVICE}-$(date -u +%Y%m%d-%H%M%S)"
+START_ISO="$(date -u +%FT%TZ)"
+START_EPOCH="$(date +%s)"
+VERSION=""; ANDROID=""; LOGURL=""; DLURL=""; FINISHED=""; DURSEC=""
+
+ci_publish() { # $1 = status
+	[ "$CI_ENABLED" = 1 ] || return 0
+	( cd "$SB_CI_DATA" || exit 0
+	  git pull -q --rebase --autostash 2>/dev/null || true
+	  [ -f builds.json ] || echo '{"schema":1,"builds":[]}' > builds.json
+	  rec="$(jq -nc \
+	    --arg id "$BUILD_ID" --arg device "$DEVICE" --arg maintainer "$MAINTAINER" \
+	    --arg rom "$ROM_NAME" --arg target "$PACKAGE_NAME" --arg variant "$VARIANT" \
+	    --arg status "$1" --arg version "$VERSION" --arg android "$ANDROID" --arg started "$START_ISO" \
+	    --arg finished "$FINISHED" --arg dur "$DURSEC" --arg log "$LOGURL" --arg dl "$DLURL" '
+	    {id:$id, device:$device, maintainer:$maintainer, type:"rom",
+	     rom:(if $rom=="" then null else $rom end), target:$target, variant:$variant,
+	     status:$status, started:$started}
+	    + (if $version!="" then {version:$version} else {} end)
+	    + (if $android!="" then {android:$android} else {} end)
+	    + (if $finished!="" then {finished:$finished} else {} end)
+	    + (if $dur!="" then {durationSec:($dur|tonumber)} else {} end)
+	    + (if $log!="" then {logUrl:$log} else {} end)
+	    + (if $dl!="" then {downloadUrl:$dl} else {} end)')"
+	  jq --argjson rec "$rec" --arg id "$BUILD_ID" --arg now "$(date -u +%FT%TZ)" '
+	    .updated=$now | .builds=([$rec] + (.builds|map(select(.id!=$id))))[0:200]
+	  ' builds.json > builds.json.tmp && mv builds.json.tmp builds.json
+	  git add -A
+	  git commit -q -m "ci: $BUILD_ID $1" >/dev/null 2>&1 || true
+	  git push -q 2>/dev/null || echo "build-rom: ci push failed" >&2 )
+}
+
+# Check envsetup
+if [ ! -f "$ROM_DIR"/build/envsetup.sh ]; then
+	echo "build-ROM: Either rom path is wrong or rom isnt synced"
+	exit 1
+fi
+
+echo "Starting build ($BUILD_ID)"
+ci_publish running
+
+# Lunch + build (tee to log; capture make's real exit code, not tee's)
+source build/envsetup.sh
+breakfast "$DEVICE" "$VARIANT"
+
+# Capture build identity from the lunch environment (LineageOS-style vars).
+ANDROID="${PLATFORM_VERSION:-}"
+[ -z "$VERSION" ] && VERSION="${LINEAGE_VERSION:-}"
+[ -z "$ROM_NAME" ] && [ -n "${TARGET_PRODUCT:-}" ] && ROM_NAME="${TARGET_PRODUCT%_$DEVICE}"
+
+make "$PACKAGE_NAME" -j"$(nproc --all)" |& tee buildlogs.txt
+CODE=${PIPESTATUS[0]}
+
+# ---- finalize ----
+FINISHED="$(date -u +%FT%TZ)"
+DURSEC="$(( $(date +%s) - START_EPOCH ))"
+
+# Derive a version from the newest output zip
+ZIP="$(ls -t "$ROM_DIR/out/target/product/$DEVICE"/*.zip 2>/dev/null | head -1)"
+[ -n "$ZIP" ] && VERSION="$(basename "$ZIP" .zip)"
+
+# Upload the log tail to ci-data
+if [ "$CI_ENABLED" = 1 ]; then
+	mkdir -p "$SB_CI_DATA/logs"
+	tail -n "$LOG_LINES" "$ROM_DIR/buildlogs.txt" > "$SB_CI_DATA/logs/$BUILD_ID.log"
+	LOGURL="$LOGBASE/$BUILD_ID.log"
+fi
+
+# OPTIONAL: on success, upload "$ZIP" to SourceForge and set the public link:
+#   [ "$CODE" -eq 0 ] && DLURL="$(your-sourceforge-upload.sh "$ZIP" "$DEVICE")"
+
+if [ "$CODE" -eq 0 ]; then
+	echo "build-rom: success in ${DURSEC}s  ($VERSION)"
+	ci_publish success
+else
+	echo "build-rom: FAILED (exit $CODE)"
+	ci_publish failed
+fi
+
+exit "$CODE"
