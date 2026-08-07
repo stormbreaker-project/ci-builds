@@ -78,7 +78,7 @@ publish() { # $1 = status
 
     jq --argjson rec "$rec" --arg id "$ID" --arg now "$(date -u +%FT%TZ)" '
       .updated=$now
-      | .builds = ([$rec] + (.builds | map(select(.id != $id))))[0:100]
+      | .builds = ([$rec] + (.builds | map(select(.id != $id))))[0:200]
     ' "$RAW" > "$RAW.tmp" && mv "$RAW.tmp" "$RAW"
 
     git add -A

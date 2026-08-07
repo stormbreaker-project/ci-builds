@@ -28,6 +28,20 @@ import Base from '../layouts/Base.astro';
       </div>
     </section>
   </main>
+
+  <div class="log-modal" id="log-modal" hidden>
+    <div class="log-backdrop" data-close></div>
+    <div class="log-panel glass">
+      <div class="log-head">
+        <span class="log-title" id="log-title">Build log</span>
+        <div class="log-head-actions">
+          <a class="log-raw" id="log-raw" target="_blank" rel="noopener">Raw</a>
+          <button class="log-close" id="log-close" aria-label="Close" data-close>✕</button>
+        </div>
+      </div>
+      <pre class="log-body" id="log-body">Loading…</pre>
+    </div>
+  </div>
 </Base>
 
 <script>
@@ -80,7 +94,7 @@ import Base from '../layouts/Base.astro';
     const time = st === 'running' ? 'running…' : timeAgo(b.finished || b.started);
     const d = dur(b.durationSec);
     const dl = b.downloadUrl ? `<a class="btn btn-ghost" href="${esc(b.downloadUrl)}" target="_blank" rel="noopener">Download</a>` : '';
-    const log = b.logUrl ? `<a class="b-log" href="${esc(b.logUrl)}" target="_blank" rel="noopener">Log</a>` : '';
+    const log = b.logUrl ? `<button type="button" class="b-log" data-log="${esc(b.logUrl)}" data-id="${esc(b.id)}">Log</button>` : '';
     return `<div class="build" data-status="${esc(st)}">
       <span class="b-status s-${esc(st)}">${esc(LABELS[st] || st)}</span>
       <div class="b-main">
@@ -123,6 +137,33 @@ import Base from '../layouts/Base.astro';
     all = Array.isArray(data.builds) ? data.builds : [];
     render();
   }
+
+  // ---- log viewer ----
+  const modal = document.getElementById('log-modal')!;
+  const logTitle = document.getElementById('log-title')!;
+  const logBody = document.getElementById('log-body')!;
+  const logRaw = document.getElementById('log-raw') as HTMLAnchorElement;
+
+  function openLog(url: string, id: string) {
+    logTitle.textContent = id;
+    logRaw.href = url;
+    logBody.textContent = 'Loading…';
+    modal.hidden = false;
+    fetch(url, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+      .then((t) => { logBody.textContent = t.trim() || '(empty log)'; logBody.scrollTop = logBody.scrollHeight; })
+      .catch(() => { logBody.textContent = 'Could not load this log.'; });
+  }
+  function closeLog() { modal.hidden = true; }
+
+  modal.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).hasAttribute('data-close')) closeLog();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLog(); });
+  listEl.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('.b-log') as HTMLElement | null;
+    if (btn && btn.dataset.log) { e.preventDefault(); openLog(btn.dataset.log, btn.dataset.id || 'Build log'); }
+  });
 
   filtersEl.querySelectorAll('.chip').forEach((chip) => {
     chip.addEventListener('click', () => {

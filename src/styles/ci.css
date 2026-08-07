@@ -85,8 +85,28 @@ section { padding: 44px 0 80px; }
 
 .b-actions { display: flex; align-items: center; gap: 12px; }
 .b-actions .btn { padding: 8px 14px; font-size: .82rem; }
-.b-log { color: var(--muted); font-size: .82rem; }
+.b-log { font: inherit; font-size: .82rem; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; }
 .b-log:hover { color: var(--text); }
+
+/* ---------- Log viewer ---------- */
+.log-modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; }
+.log-modal[hidden] { display: none; }
+.log-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(2px); }
+.log-panel {
+  position: relative; width: min(900px, 100%); max-height: 82vh; display: flex; flex-direction: column;
+  border-radius: 14px; overflow: hidden;
+}
+.log-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--glass-border); }
+.log-title { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: .95rem; }
+.log-head-actions { display: flex; align-items: center; gap: 14px; }
+.log-raw { color: var(--brand); font-size: .82rem; font-weight: 600; }
+.log-close { font: inherit; font-size: 1rem; line-height: 1; color: var(--muted); background: none; border: 0; cursor: pointer; padding: 4px; }
+.log-close:hover { color: var(--text); }
+.log-body {
+  margin: 0; padding: 16px 18px; overflow: auto; flex: 1;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: .78rem; line-height: 1.5;
+  color: var(--muted); white-space: pre; tab-size: 4; background: var(--bg);
+}
 
 /* ---------- Footer ---------- */
 .ci-footer { border-top: 1px solid var(--border); padding: 26px 0; margin-top: 30px; }
