@@ -71,6 +71,11 @@ section { padding: 44px 0 80px; }
 .b-title { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .b-device { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.02rem; }
 .b-model { color: var(--muted); font-size: .85rem; }
+.b-type {
+  font-size: .68rem; font-weight: 600; letter-spacing: .3px; text-transform: uppercase;
+  color: var(--accent); border: 1px solid rgba(53,224,212,.25); background: rgba(53,224,212,.07);
+  padding: 2px 7px; border-radius: 5px; white-space: nowrap;
+}
 .b-meta { color: var(--faint); font-size: .82rem; margin-top: 3px; }
 .b-meta a { color: var(--muted); }
 .b-meta a:hover { color: var(--brand); }

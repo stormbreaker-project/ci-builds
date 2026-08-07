@@ -18,7 +18,7 @@ import Base from '../layouts/Base.astro';
               <button class="chip" data-filter="success">Success</button>
               <button class="chip" data-filter="failed">Failed</button>
             </div>
-            <input class="ci-search" id="ci-search" type="search" placeholder="Filter by device…" aria-label="Filter by device" />
+            <input class="ci-search" id="ci-search" type="search" placeholder="Filter by device, maintainer…" aria-label="Filter builds" />
           </div>
         </div>
 
@@ -74,7 +74,9 @@ import Base from '../layouts/Base.astro';
     const commit = cref
       ? (b.commitUrl ? `<a href="${esc(b.commitUrl)}" target="_blank" rel="noopener">${esc(cref)}</a>` : esc(cref))
       : '';
-    const meta = [b.version && esc(b.version), b.android && `Android ${esc(b.android)}`, commit].filter(Boolean).join(' · ');
+    const by = b.maintainer ? `by ${esc(b.maintainer)}` : '';
+    const meta = [b.version && esc(b.version), b.android && `Android ${esc(b.android)}`, commit, by].filter(Boolean).join(' · ');
+    const typeLabel = b.type === 'kernel' ? 'Kernel' : (b.rom ? `ROM · ${esc(b.rom)}` : 'ROM');
     const time = st === 'running' ? 'running…' : timeAgo(b.finished || b.started);
     const d = dur(b.durationSec);
     const dl = b.downloadUrl ? `<a class="btn btn-ghost" href="${esc(b.downloadUrl)}" target="_blank" rel="noopener">Download</a>` : '';
@@ -82,7 +84,7 @@ import Base from '../layouts/Base.astro';
     return `<div class="build" data-status="${esc(st)}">
       <span class="b-status s-${esc(st)}">${esc(LABELS[st] || st)}</span>
       <div class="b-main">
-        <div class="b-title"><span class="b-device">${esc(b.device || '?')}</span>${b.model ? `<span class="b-model">${esc(b.model)}</span>` : ''}</div>
+        <div class="b-title"><span class="b-device">${esc(b.device || '?')}</span>${b.model ? `<span class="b-model">${esc(b.model)}</span>` : ''}<span class="b-type">${typeLabel}</span></div>
         ${meta ? `<div class="b-meta">${meta}</div>` : ''}
       </div>
       <div class="b-time">${esc(time)}${d ? `<div class="b-dur">${esc(d)}</div>` : ''}</div>
@@ -95,7 +97,7 @@ import Base from '../layouts/Base.astro';
     const q = query.trim().toLowerCase();
     const items = all.filter((b) =>
       (filter === 'all' || String(b.status || '').toLowerCase() === filter) &&
-      (!q || `${b.device || ''} ${b.model || ''}`.toLowerCase().includes(q)),
+      (!q || `${b.device || ''} ${b.model || ''} ${b.maintainer || ''} ${b.rom || ''}`.toLowerCase().includes(q)),
     );
     if (!all.length) { statusEl.style.display = ''; statusEl.textContent = 'No builds reported yet.'; return; }
     if (!items.length) { statusEl.style.display = ''; statusEl.textContent = 'No builds match this filter.'; return; }
